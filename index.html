@@ -1,1 +1,411 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ёлка поздравлений</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #071321;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    color: #fff;
+}
+
+.screen {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background:
+        linear-gradient(180deg, rgba(4,12,25,.15), rgba(4,12,25,.3)),
+        url("assets/background.png") center center / cover no-repeat,
+        radial-gradient(ellipse at center, #174d54, #071321 75%);
+}
+
+/* Верхний заголовок */
+
+.heading {
+    position: absolute;
+    top: 3%;
+    left: 0;
+    width: 100%;
+    text-align: center;
+    color: #f7df9c;
+    font-size: clamp(20px, 2.5vw, 42px);
+    letter-spacing: 5px;
+    text-shadow: 0 2px 15px #d8a94d;
+}
+
+/* Область ёлки */
+
+.tree {
+    position: absolute;
+    width: min(76vw, 110vh);
+    height: 78%;
+    top: 14%;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+/* Золотистые видеорамки */
+
+.slot {
+    position: absolute;
+    width: 12%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    padding: 5px;
+    background: linear-gradient(135deg,
+        #fff1b5,
+        #b77c24,
+        #ffe6a0,
+        #8d5a17);
+    box-shadow:
+        0 0 10px #e4bd68,
+        0 0 25px rgba(224,174,76,.55),
+        inset 0 0 8px #fff4c9;
+    transform: translate(-50%, -50%);
+    overflow: hidden;
+    transition: transform .3s, box-shadow .3s;
+    z-index: 2;
+}
+
+.slot.filled {
+    cursor: pointer;
+}
+
+.slot.filled:hover {
+    transform: translate(-50%, -50%) scale(1.1);
+    box-shadow: 0 0 30px #ffe5a0;
+}
+
+.slot video {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    background: #172b31;
+}
+
+.slot.empty {
+    background: linear-gradient(135deg, #f9e7ad, #9b6a27, #f9e7ad);
+}
+
+.slot.empty::after {
+    content: "✦";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: clamp(15px, 2vw, 30px);
+    color: #fff0bd;
+    text-shadow: 0 0 15px #f4d58a;
+}
+
+/* Расположение 12 рамок */
+
+.s1  { left: 50%; top: 5%; }
+.s2  { left: 35%; top: 16%; }
+.s3  { left: 65%; top: 16%; }
+.s4  { left: 21%; top: 30%; }
+.s5  { left: 40%; top: 31%; }
+.s6  { left: 60%; top: 31%; }
+.s7  { left: 79%; top: 30%; }
+.s8  { left: 27%; top: 48%; }
+.s9  { left: 73%; top: 48%; }
+.s10 { left: 37%; top: 67%; }
+.s11 { left: 63%; top: 67%; }
+.s12 { left: 50%; top: 85%; }
+
+/* Центральный QR */
+
+.qr-area {
+    position: absolute;
+    top: 49%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 16%;
+    max-width: 190px;
+    aspect-ratio: 1;
+    border: 3px solid #e9c777;
+    border-radius: 18px;
+    background: rgba(255,255,255,.96);
+    box-shadow: 0 0 30px rgba(244,204,117,.65);
+    padding: 9px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+
+.qr-area img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.qr-caption {
+    color: #60441d;
+    font-size: clamp(7px, .8vw, 12px);
+    font-weight: bold;
+    text-align: center;
+}
+
+/* Счётчик */
+
+.counter {
+    position: absolute;
+    bottom: 2%;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #f5d995;
+    font-size: clamp(13px, 1.4vw, 23px);
+    text-shadow: 0 0 10px #a77931;
+    white-space: nowrap;
+}
+
+/* Полноэкранное воспроизведение */
+
+.player {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,.94);
+    padding: 3%;
+}
+
+.player.active {
+    display: flex;
+}
+
+.player video {
+    max-width: 90vw;
+    max-height: 88vh;
+    width: auto;
+    height: auto;
+    border: 3px solid #e5c47d;
+    border-radius: 15px;
+    box-shadow: 0 0 35px rgba(240,194,94,.4);
+}
+
+.close-player {
+    position: absolute;
+    top: 25px;
+    right: 35px;
+    width: 50px;
+    height: 50px;
+    border: 1px solid #e5c47d;
+    border-radius: 50%;
+    background: #332719;
+    color: white;
+    font-size: 28px;
+    cursor: pointer;
+}
+
+.loading {
+    position: absolute;
+    bottom: 20px;
+    color: #f5d995;
+    font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="screen">
+
+    <div class="heading">
+        ЁЛКА ПОЗДРАВЛЕНИЙ
+    </div>
+
+    <div class="tree" id="tree">
+
+        <div class="slot empty s1" data-slot="0"></div>
+        <div class="slot empty s2" data-slot="1"></div>
+        <div class="slot empty s3" data-slot="2"></div>
+        <div class="slot empty s4" data-slot="3"></div>
+        <div class="slot empty s5" data-slot="4"></div>
+        <div class="slot empty s6" data-slot="5"></div>
+        <div class="slot empty s7" data-slot="6"></div>
+        <div class="slot empty s8" data-slot="7"></div>
+        <div class="slot empty s9" data-slot="8"></div>
+        <div class="slot empty s10" data-slot="9"></div>
+        <div class="slot empty s11" data-slot="10"></div>
+        <div class="slot empty s12" data-slot="11"></div>
+
+        <div class="qr-area">
+            <img id="qrCode" alt="QR-код для отправки поздравления">
+            <div class="qr-caption">СКАНИРУЙ И ПОЗДРАВЬ!</div>
+        </div>
+
+    </div>
+
+    <div class="counter" id="counter">
+        ПОЗДРАВЛЕНИЙ: 0 / 12
+    </div>
+
+</div>
+
+<!-- Большой видеоплеер -->
+
+<div class="player" id="player">
+    <button class="close-player" id="closePlayer">×</button>
+    <video id="mainVideo" controls playsinline></video>
+</div>
+
+<script>
+const API = "https://new-year-greetings-api.sultantesla.workers.dev";
+
+const slots = document.querySelectorAll(".slot");
+const player = document.getElementById("player");
+const mainVideo = document.getElementById("mainVideo");
+const counter = document.getElementById("counter");
+const qrCode = document.getElementById("qrCode");
+
+let greetings = [];
+let activeVideoId = null;
+
+// Формируем ссылку на мобильную страницу
+
+const mobileURL = new URL("mobile.html", window.location.href).href;
+
+// Создаём QR-код
+qrCode.src =
+    "https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=" +
+    encodeURIComponent(mobileURL);
+
+// Загружаем список видео
+
+async function loadGreetings() {
+    try {
+        const response = await fetch(API + "/api/greetings", {
+            cache: "no-store"
+        });
+
+        if (!response.ok) throw new Error("API error");
+
+        const data = await response.json();
+
+        greetings = Array.isArray(data.greetings)
+            ? data.greetings.slice(0, 12)
+            : [];
+
+        renderGreetings();
+
+        counter.textContent =
+            `ПОЗДРАВЛЕНИЙ: ${greetings.length} / 12`;
+
+    } catch (error) {
+        console.error("Ошибка загрузки поздравлений:", error);
+    }
+}
+
+// Отображаем видео в кругах
+
+function renderGreetings() {
+    slots.forEach((slot, index) => {
+        const greeting = greetings[index];
+
+        slot.replaceChildren();
+        slot.classList.remove("filled");
+        slot.classList.add("empty");
+
+        if (!greeting) return;
+
+        const video = document.createElement("video");
+
+        video.src = greeting.url;
+        video.muted = true;
+        video.loop = true;
+        video.autoplay = true;
+        video.playsInline = true;
+        video.preload = "metadata";
+
+        slot.appendChild(video);
+        slot.classList.remove("empty");
+        slot.classList.add("filled");
+
+        video.play().catch(() => {});
+
+        slot.onclick = () => openVideo(greeting);
+    });
+}
+
+// Открываем поздравление
+
+function openVideo(greeting) {
+    if (!greeting || !greeting.url) return;
+
+    activeVideoId = greeting.id;
+
+    mainVideo.pause();
+    mainVideo.removeAttribute("src");
+    mainVideo.load();
+
+    mainVideo.src = greeting.url;
+    player.classList.add("active");
+
+    mainVideo.play().catch(error => {
+        console.error("Не удалось запустить видео:", error);
+    });
+}
+
+// Закрываем видео
+
+function closeVideo() {
+    mainVideo.pause();
+    mainVideo.removeAttribute("src");
+    mainVideo.load();
+
+    player.classList.remove("active");
+    activeVideoId = null;
+}
+
+document.getElementById("closePlayer").onclick = closeVideo;
+
+// Возвращаемся к ёлке после окончания видео
+
+mainVideo.addEventListener("ended", closeVideo);
+
+// Клавиша Escape
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeVideo();
+});
+
+// При открытом видео не обновляем его список
+setInterval(() => {
+    if (!player.classList.contains("active")) {
+        loadGreetings();
+    }
+}, 10000);
+
+// Первичная загрузка
+
+loadGreetings();
+
+</script>
+
+</body>
+</html>
