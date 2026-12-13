@@ -1,1 +1,482 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#071827">
+<title>Новогоднее поздравление</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+        radial-gradient(circle at top, #174d4a, transparent 55%),
+        linear-gradient(160deg, #071827, #102e36);
+    color: #fff4d7;
+    font-family: Arial, sans-serif;
+    padding: 20px 15px 35px;
+}
+
+.container {
+    max-width: 440px;
+    margin: auto;
+    text-align: center;
+}
+
+.logo {
+    color: #e9c77c;
+    font-size: 12px;
+    letter-spacing: 4px;
+    margin-top: 15px;
+}
+
+h1 {
+    color: #f5d994;
+    font-size: 29px;
+    margin: 15px 0 8px;
+    text-shadow: 0 0 20px #a87932;
+}
+
+.subtitle {
+    color: #d5c8a5;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 22px;
+}
+
+.camera-box {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    max-height: 520px;
+    background: #111b22;
+    border: 3px solid #c99d4e;
+    border-radius: 25px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 0 25px #a7793444;
+}
+
+video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #101820;
+}
+
+.timer {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: #0009;
+    color: #ffe3a0;
+    padding: 9px 14px;
+    border-radius: 30px;
+    font-size: 17px;
+    font-weight: bold;
+    z-index: 2;
+}
+
+.status {
+    margin: 16px 0;
+    min-height: 22px;
+    font-size: 14px;
+    color: #e6d5aa;
+}
+
+.controls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+button {
+    width: 100%;
+    padding: 16px;
+    border: none;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.primary {
+    background: linear-gradient(135deg, #f3d58d, #b47a29);
+    color: #241807;
+}
+
+.secondary {
+    background: #24464a;
+    border: 1px solid #d2b36e;
+    color: #fff1cc;
+}
+
+.danger {
+    background: #803c36;
+    color: white;
+}
+
+button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+.info {
+    margin-top: 24px;
+    color: #b9b6a7;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.hidden { display: none !important; }
+
+.success {
+    padding: 25px 15px;
+    background: #1b483e;
+    border: 1px solid #d8bb75;
+    border-radius: 18px;
+    margin-top: 20px;
+}
+
+.success h2 {
+    color: #f4d993;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="logo">НОВОГОДНИЙ ПРОЕКТ</div>
+
+    <h1>Ёлка поздравлений</h1>
+
+    <div class="subtitle">
+        Запиши своё новогоднее поздравление
+        и укрась нашу праздничную ёлку!
+    </div>
+
+    <div class="camera-box">
+        <div class="timer" id="timer">00:15</div>
+        <video id="preview" autoplay muted playsinline></video>
+    </div>
+
+    <div class="status" id="status">
+        Подготовка камеры...
+    </div>
+
+    <div class="controls">
+
+        <button class="primary" id="startBtn" disabled>
+            ● Начать запись
+        </button>
+
+        <button class="danger hidden" id="stopBtn">
+            Завершить запись
+        </button>
+
+        <button class="secondary hidden" id="retryBtn">
+            Перезаписать
+        </button>
+
+        <button class="primary hidden" id="sendBtn">
+            Отправить поздравление
+        </button>
+
+    </div>
+
+    <div class="success hidden" id="success">
+        <h2>🎄 Поздравление отправлено!</h2>
+        Спасибо! Твоё видео скоро появится
+        на праздничной ёлке.
+    </div>
+
+    <div class="info">
+        Максимальная продолжительность — 15 секунд.<br>
+        Используй фронтальную камеру и улыбайся! ✨
+    </div>
+
+</div>
+
+<script>
+const API = "https://new-year-greetings-api.sultantesla.workers.dev";
+
+const preview = document.getElementById("preview");
+const timerElement = document.getElementById("timer");
+const statusElement = document.getElementById("status");
+
+const startBtn = document.getElementById("startBtn");
+const stopBtn = document.getElementById("stopBtn");
+const retryBtn = document.getElementById("retryBtn");
+const sendBtn = document.getElementById("sendBtn");
+
+const successBox = document.getElementById("success");
+
+let stream = null;
+let recorder = null;
+let chunks = [];
+let recordedBlob = null;
+let seconds = 15;
+let timerInterval = null;
+let state = "loading";
+
+function setStatus(text) {
+    statusElement.textContent = text;
+}
+
+function show(element) {
+    element.classList.remove("hidden");
+}
+
+function hide(element) {
+    element.classList.add("hidden");
+}
+
+function updateTimer() {
+    timerElement.textContent = "00:" +
+        String(seconds).padStart(2, "0");
+}
+
+async function checkStatus() {
+    const response = await fetch(API + "/api/status");
+    if (!response.ok) throw new Error("Ошибка сервера");
+
+    const data = await response.json();
+
+    if (!data.accepting) {
+        throw new Error("Приём поздравлений пока закрыт.");
+    }
+
+    if (data.remaining <= 0) {
+        throw new Error("Все 12 мест уже заняты.");
+    }
+}
+
+async function startCamera() {
+    try {
+        await checkStatus();
+
+        stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: "user",
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            },
+            audio: {
+                echoCancellation: true,
+                noiseSuppression: true
+            }
+        });
+
+        preview.srcObject = stream;
+        preview.muted = true;
+        state = "ready";
+
+        startBtn.disabled = false;
+        setStatus("Камера готова! Можно записывать.");
+
+    } catch (error) {
+        setStatus(error.message || "Не удалось открыть камеру.");
+    }
+}
+
+function getMimeType() {
+    const types = [
+        "video/mp4",
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm"
+    ];
+
+    return types.find(type =>
+        MediaRecorder.isTypeSupported(type)
+    ) || "";
+}
+
+function startRecording() {
+    if (!stream || state !== "ready") return;
+
+    chunks = [];
+    seconds = 15;
+    updateTimer();
+
+    const mimeType = getMimeType();
+
+    try {
+        recorder = new MediaRecorder(
+            stream,
+            mimeType ? { mimeType } : undefined
+        );
+    } catch (error) {
+        setStatus("Ваш браузер не поддерживает запись видео.");
+        return;
+    }
+
+    recorder.ondataavailable = event => {
+        if (event.data && event.data.size > 0) {
+            chunks.push(event.data);
+        }
+    };
+
+    recorder.onstop = () => {
+        if (!chunks.length) {
+            setStatus("Не удалось записать видео.");
+            return;
+        }
+
+        recordedBlob = new Blob(chunks, {
+            type: recorder.mimeType
+        });
+
+        preview.srcObject = null;
+        preview.src = URL.createObjectURL(recordedBlob);
+        preview.muted = false;
+        preview.controls = true;
+        preview.loop = false;
+        preview.play();
+
+        state = "preview";
+
+        show(retryBtn);
+        show(sendBtn);
+        hide(stopBtn);
+
+        setStatus("Посмотри видео перед отправкой.");
+    };
+
+    recorder.start();
+
+    state = "recording";
+    startBtn.disabled = true;
+
+    hide(startBtn);
+    show(stopBtn);
+
+    setStatus("Идёт запись...");
+
+    timerInterval = setInterval(() => {
+        seconds--;
+        updateTimer();
+
+        if (seconds <= 0) {
+            stopRecording();
+        }
+    }, 1000);
+}
+
+function stopRecording() {
+    if (state !== "recording") return;
+
+    clearInterval(timerInterval);
+
+    if (recorder && recorder.state !== "inactive") {
+        recorder.stop();
+    }
+}
+
+function retryRecording() {
+    if (recordedBlob) {
+        URL.revokeObjectURL(preview.src);
+    }
+
+    recordedBlob = null;
+    preview.controls = false;
+    preview.src = "";
+    preview.srcObject = stream;
+    preview.muted = true;
+
+    hide(retryBtn);
+    hide(sendBtn);
+    show(startBtn);
+
+    startBtn.disabled = false;
+    state = "ready";
+
+    seconds = 15;
+    updateTimer();
+
+    setStatus("Можно записать новое поздравление.");
+}
+
+async function sendVideo() {
+    if (!recordedBlob || state !== "preview") return;
+
+    state = "uploading";
+    sendBtn.disabled = true;
+    retryBtn.disabled = true;
+
+    setStatus("Отправляем поздравление...");
+
+    try {
+        await checkStatus();
+
+        const formData = new FormData();
+
+        const extension = recordedBlob.type.includes("mp4")
+            ? "mp4"
+            : "webm";
+
+        const file = new File(
+            [recordedBlob],
+            `greeting.${extension}`,
+            { type: recordedBlob.type }
+        );
+
+        formData.append("file", file);
+        formData.append("duration", "15");
+
+        const response = await fetch(API + "/api/upload", {
+            method: "POST",
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Ошибка отправки");
+        }
+
+        state = "success";
+
+        hide(retryBtn);
+        hide(sendBtn);
+        hide(startBtn);
+
+        show(successBox);
+
+        setStatus("Поздравление успешно загружено!");
+
+        stream?.getTracks().forEach(track => track.stop());
+
+    } catch (error) {
+        state = "preview";
+        sendBtn.disabled = false;
+        retryBtn.disabled = false;
+
+        setStatus(error.message || "Не удалось отправить видео.");
+    }
+}
+
+startBtn.addEventListener("click", startRecording);
+stopBtn.addEventListener("click", stopRecording);
+retryBtn.addEventListener("click", retryRecording);
+sendBtn.addEventListener("click", sendVideo);
+
+if (!window.isSecureContext) {
+    setStatus("Для камеры необходимо открыть сайт через HTTPS.");
+} else if (!navigator.mediaDevices?.getUserMedia ||
+           !window.MediaRecorder) {
+    setStatus("Браузер не поддерживает запись видео.");
+} else {
+    startCamera();
+}
+
+</script>
+
+</body>
+</html>
