@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -85,6 +84,8 @@ video {
     min-height: 22px;
     font-size: 14px;
     color: #e6d5aa;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
 }
 
 .controls {
@@ -144,7 +145,6 @@ button:disabled {
 .success h2 {
     color: #f4d993;
 }
-
 </style>
 </head>
 
@@ -244,7 +244,10 @@ function updateTimer() {
 
 async function checkStatus() {
     const response = await fetch(API + "/api/status");
-    if (!response.ok) throw new Error("Ошибка сервера");
+
+    if (!response.ok) {
+        throw new Error("Ошибка проверки сервера: " + response.status);
+    }
 
     const data = await response.json();
 
@@ -275,9 +278,10 @@ async function startCamera() {
 
         preview.srcObject = stream;
         preview.muted = true;
-        state = "ready";
 
+        state = "ready";
         startBtn.disabled = false;
+
         setStatus("Камера готова! Можно записывать.");
 
     } catch (error) {
@@ -338,7 +342,8 @@ function startRecording() {
         preview.muted = false;
         preview.controls = true;
         preview.loop = false;
-        preview.play();
+
+        preview.play().catch(() => {});
 
         state = "preview";
 
@@ -380,11 +385,13 @@ function stopRecording() {
 }
 
 function retryRecording() {
-    if (recordedBlob) {
+    if (recordedBlob && preview.src.startsWith("blob:")) {
         URL.revokeObjectURL(preview.src);
     }
 
     recordedBlob = null;
+
+    preview.pause();
     preview.controls = false;
     preview.src = "";
     preview.srcObject = stream;
@@ -407,6 +414,7 @@ async function sendVideo() {
     if (!recordedBlob || state !== "preview") return;
 
     state = "uploading";
+
     sendBtn.disabled = true;
     retryBtn.disabled = true;
 
@@ -417,14 +425,20 @@ async function sendVideo() {
 
         const formData = new FormData();
 
-        const extension = recordedBlob.type.includes("mp4")
-            ? "mp4"
-            : "webm";
+        const mimeType = recordedBlob.type || "video/mp4";
+
+        let extension = "mp4";
+
+        if (mimeType.includes("webm")) {
+            extension = "webm";
+        } else if (mimeType.includes("quicktime")) {
+            extension = "mov";
+        }
 
         const file = new File(
             [recordedBlob],
             `greeting.${extension}`,
-            { type: recordedBlob.type }
+            { type: mimeType }
         );
 
         formData.append("file", file);
@@ -435,10 +449,34 @@ async function sendVideo() {
             body: formData
         });
 
-        const result = await response.json();
+        let result;
+
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error(
+                "Сервер вернул некорректный ответ. HTTP " +
+                response.status
+            );
+        }
 
         if (!response.ok) {
-            throw new Error(result.error || "Ошибка отправки");
+            const errorDetails = [
+                result.error,
+                result.details,
+                result.stage ? "Этап: " + result.stage : null
+            ].filter(Boolean).join(" | ");
+
+            throw new Error(
+                errorDetails ||
+                `Ошибка сервера: HTTP ${response.status}`
+            );
+        }
+
+        if (result.success === false) {
+            throw new Error(
+                result.error || "Сервер не подтвердил загрузку."
+            );
         }
 
         state = "success";
@@ -455,10 +493,15 @@ async function sendVideo() {
 
     } catch (error) {
         state = "preview";
+
         sendBtn.disabled = false;
         retryBtn.disabled = false;
 
-        setStatus(error.message || "Не удалось отправить видео.");
+        setStatus(
+            error.message || "Не удалось отправить видео."
+        );
+
+        console.error("Ошибка отправки видео:", error);
     }
 }
 
@@ -469,8 +512,10 @@ sendBtn.addEventListener("click", sendVideo);
 
 if (!window.isSecureContext) {
     setStatus("Для камеры необходимо открыть сайт через HTTPS.");
-} else if (!navigator.mediaDevices?.getUserMedia ||
-           !window.MediaRecorder) {
+} else if (
+    !navigator.mediaDevices?.getUserMedia ||
+    !window.MediaRecorder
+) {
     setStatus("Браузер не поддерживает запись видео.");
 } else {
     startCamera();
